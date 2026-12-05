@@ -1,4 +1,4 @@
-// Kinetik Feeds: an RSS and Atom headlines desktop widget in the style of Kinetik's widget, Kinetik Calendar and Kinetik Clock.
+﻿// Kinetik Feeds: an RSS and Atom headlines desktop widget in the style of Kinetik's widget, Kinetik Calendar and Kinetik Clock.
 // Feeds are fetched straight from their public links: no account, no API keys.
 // Copyright © 2026 Akila Sella Hennedige. GPL-3.0-or-later.
 using System;
@@ -24,11 +24,11 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Kinetik Feeds")]
 [assembly: AssemblyProduct("Kinetik Feeds")]
 [assembly: AssemblyCopyright("Copyright © 2026 Akila Sella Hennedige")]
-[assembly: AssemblyVersion("2.2.0.0")]
+[assembly: AssemblyVersion("3.0.0.0")]
 
 static class Program
 {
-    public const string Version = "2.2.0";
+    public const string Version = "3.0.0";
     // --demo: made-up feeds and headlines, nothing fetched, read from or saved to this PC.
     // "--theme Name" picks its theme (for screenshots).
     public static bool Demo;
@@ -53,6 +53,15 @@ static class Program
             Backup.KeyName = "KinetikFeeds"; Backup.AppTitle = "Kinetik Feeds";
             if (!Demo) Backup.OfferRestore();
             var app = new FeedsForm(args.Contains("--settings"));
+            if (args.Contains("--main")) app.OpenMain();
+            int shot = Array.IndexOf(args, "--shot"); // --main --shot <png>: save the main window and quit (for screenshots)
+            if (shot >= 0 && shot + 1 < args.Length)
+            {
+                var path = args[shot + 1];
+                var t = new System.Windows.Forms.Timer { Interval = 1500 };
+                t.Tick += (se, ev) => { t.Stop(); app.MainShot(path); app.Shutdown(); Application.Exit(); };
+                t.Start();
+            }
             using (new KinetikSuite.Shutdown("KinetikFeeds" + (Demo ? "Demo" : ""), () => { app.Shutdown(); Application.Exit(); }))
                 Application.Run(app);
         }
@@ -72,9 +81,9 @@ class Settings
 {
     const string KeyPath = @"Software\KinetikFeeds";
     public int X = int.MinValue, Y = int.MinValue, Width = 340, Scale = 100, Opacity = CommonMenu.DefaultOpacity, Round = 100, Layer = 0;
-    public int MaxItems = 15, RefreshMin = 30, MaxHeight = 520, MaxAgeDays = 0, Accent;
+    public int MaxItems = 15, RefreshMin = 30, MaxHeight = 520, MaxAgeDays = 0, Accent, SignalLook; // SignalLook: 1 once the widget has moved to the Signal theme (3.0.0)
     public bool Locked, Snap = true, ClickThrough, ShowSource = true, TwoLines = true, Shadow = true, Border = true, HideRead, ShowHeader = true, UnreadBadge = true, SaveToNotes = true;
-    public string ThemeName = "Midnight", FontName = "", Title = "Feeds", MuteWords = "", HighlightWords = ""; // the word lists are comma-separated
+    public string ThemeName = "Signal Dark", FontName = "", Title = "Feeds", MuteWords = "", HighlightWords = ""; // the word lists are comma-separated
     public string Feeds = "BBC News\thttps://feeds.bbci.co.uk/news/world/rss.xml\nThe Verge\thttps://www.theverge.com/rss/index.xml\nHacker News\thttps://hnrss.org/frontpage";
 
     // One feed per line: name, link, colour (ARGB) and on/off, separated by tabs. Lines from v1.0 have just the first two.
@@ -154,6 +163,8 @@ class Settings
         {
             using (var k = Registry.CurrentUser.OpenSubKey(KeyPath))
                 if (k != null)
+                {
+                    if (k.GetValue("SignalLook") == null) { s.ThemeName = "Signal Dark"; s.Accent = 0; s.SignalLook = 1; } // 3.0.0: the new look, once
                     foreach (var f in Fields)
                     {
                         var v = k.GetValue(f.Name);
@@ -166,6 +177,7 @@ class Settings
                         }
                         catch { ok = false; }
                     }
+                }
         }
         catch { ok = false; }
         s.RefreshMin = Math.Max(5, s.RefreshMin);
@@ -390,7 +402,10 @@ class Theme
         Name = name; Bg = bg; Text = text; Sub = sub; Accent = accent; Light = light;
     }
 
-    public Color Line { get { return Term ? Color.FromArgb(110, Sub) : Light ? Color.FromArgb(30, 0, 0, 0) : Color.FromArgb(28, 255, 255, 255); } }
+    // The Signal themes share Kinetik Stats' industrial look: Impact headings, square corners, one orange block.
+    public bool Sig { get { return Name != null && Name.StartsWith("Signal"); } }
+
+    public Color Line { get { return Sig ? (Light ? C(217, 211, 197) : C(42, 45, 48)) : Term ? Color.FromArgb(110, Sub) : Light ? Color.FromArgb(30, 0, 0, 0) : Color.FromArgb(28, 255, 255, 255); } }
 
     static Color C(int r, int g, int b) { return Color.FromArgb(r, g, b); }
 
@@ -414,6 +429,8 @@ class Theme
 
     public static readonly Theme[] All =
     {
+        new Theme("Signal Dark", C(13, 14, 15), C(244, 241, 234), C(141, 146, 150), C(255, 90, 0), false),
+        new Theme("Signal Light", C(247, 243, 235), C(8, 8, 7), C(107, 102, 92), C(255, 90, 0), true),
         new Theme("Midnight", C(22, 22, 26), C(242, 242, 246), C(168, 168, 180), C(240, 88, 88), false),
         new Theme("Navy", C(22, 27, 40), C(236, 240, 248), C(138, 150, 176), C(77, 166, 255), false),
         new Theme("Graphite", C(40, 40, 44), C(236, 236, 236), C(160, 160, 166), C(255, 159, 10), false),
@@ -634,7 +651,7 @@ static class DemoData
     {
         return new Settings
         {
-            Layer = 2, ThemeName = Program.DemoTheme ?? "Midnight", MaxItems = 12, X = 240, Y = 160,
+            Layer = 2, ThemeName = Program.DemoTheme ?? "Signal Dark", MaxItems = 12, X = 240, Y = 160,
             Feeds = "World Desk\tdemo:world\nGadget Weekly\tdemo:tech\nField Notes\tdemo:science\nThe Pitch\tdemo:sport"
         };
     }
@@ -1545,7 +1562,7 @@ class FeedsForm : Form
         tray.Text = Program.Demo ? "Kinetik Feeds (demo)" : "Kinetik Feeds";
         Backup.BeforeExit = () => tray.Visible = false;
         tray.ContextMenuStrip = menu;
-        tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) OpenSettings(null); };
+        tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) OpenMain(); };
         tray.Visible = true;
         refresh.Tick += (s, e) => FetchAll();
         spin.Tick += (s, e) => { if (Busy) Render(); else spin.Stop(); };
@@ -1557,7 +1574,7 @@ class FeedsForm : Form
     void OnPower(object sender, PowerModeChangedEventArgs e) { if (e.Mode == PowerModes.Resume) try { BeginInvoke((Action)FetchAll); } catch { } }
 
     public void Shutdown()
-    { if (settings != null && !settings.IsDisposed) settings.Close(); c.Save(); Close(); }
+    { if (main != null && !main.IsDisposed) main.Close(); if (settings != null && !settings.IsDisposed) settings.Close(); c.Save(); Close(); }
 
     protected override CreateParams CreateParams
     {
@@ -1621,11 +1638,40 @@ class FeedsForm : Form
         }
     }
 
+    // ---- the main window (tray click, "Open in App")
+    MainForm main;
+    public void OpenMain()
+    {
+        if (main == null || main.IsDisposed)
+        {
+            main = new MainForm(this);
+            main.FormClosed += (s, e) => { main = null; };
+            main.Show();
+        }
+        else { if (main.WindowState == FormWindowState.Minimized) main.WindowState = FormWindowState.Normal; main.Activate(); }
+    }
+    public void MainShot(string path)
+    {
+        if (main != null && !main.IsDisposed) main.Shot(path);
+        float u = DeviceDpi / 96f * c.Scale / 100f; // the widget too, next to it
+        var fr = Compose(u, DeviceDpi / 96f, 0, -1, 1000, (w, h) => new Bitmap(w, h));
+        fr.Bmp.Save(Path.ChangeExtension(path, null) + "-widget.png", System.Drawing.Imaging.ImageFormat.Png);
+        var first = Visible().FirstOrDefault();
+        if (first != null)
+            using (var rd = new ReaderForm(this, first, SourceOf(first, c.List)))
+            {
+                rd.Show(); Application.DoEvents();
+                using (var bmp = new Bitmap(rd.Width, rd.Height)) { rd.DrawToBitmap(bmp, new Rectangle(0, 0, rd.Width, rd.Height)); bmp.Save(Path.ChangeExtension(path, null) + "-reader.png", System.Drawing.Imaging.ImageFormat.Png); }
+            }
+    }
+    public void RefreshMain() { if (main != null && !main.IsDisposed) main.Reload(); }
+
     // Called after any change in Settings.
     public void Apply()
     {
         c.Save();
         Render();
+        RefreshMain();
         if (settings != null && !settings.IsDisposed) settings.PreviewChanged();
     }
 
@@ -1745,7 +1791,7 @@ class FeedsForm : Form
     }
 
     public void MarkAllRead() { ReadList.Add(stories.Select(s => s.Link)); Render(); }
-    void MarkFeedRead(int src) { ReadList.Add(stories.Where(s => s.Src == src).Select(s => s.Link)); Render(); }
+    public void MarkFeedRead(int src) { ReadList.Add(stories.Where(s => s.Src == src).Select(s => s.Link)); Render(); }
 
     public static string Friendly(Exception ex)
     {
@@ -1812,9 +1858,9 @@ class FeedsForm : Form
         return false;
     }
 
-    static string SourceOf(Story s, List<Source> sources) { return s.SourceName ?? (s.Src >= 0 && s.Src < sources.Count ? sources[s.Src].Name : ""); }
+    public static string SourceOf(Story s, List<Source> sources) { return s.SourceName ?? (s.Src >= 0 && s.Src < sources.Count ? sources[s.Src].Name : ""); }
 
-    static bool IsWeb(string link)
+    public static bool IsWeb(string link)
     {
         Uri uri;
         return link != null && Uri.TryCreate(link, UriKind.Absolute, out uri) && (uri.Scheme == "http" || uri.Scheme == "https");
@@ -1875,7 +1921,8 @@ class FeedsForm : Form
             dragging = false;
             if (wasDrag) c.Save();
             else if (last.RefreshHit.Contains(e.Location)) FetchAll();
-            else if (last.GearHit.Contains(e.Location) || last.OpenHit.Contains(e.Location)) OpenSettings(null);
+            else if (last.GearHit.Contains(e.Location)) OpenSettings(null);
+            else if (last.OpenHit.Contains(e.Location)) OpenMain();
             else if (last.TabHits.FindIndex(r => r.Contains(e.Location)) >= 0)
             {
                 tab = last.TabIds[last.TabHits.FindIndex(r => r.Contains(e.Location))]; scroll = 0; Render();
@@ -1906,7 +1953,7 @@ class FeedsForm : Form
         base.OnMouseWheel(e);
     }
 
-    void Open(Story s)
+    public void Open(Story s)
     {
         if (!IsWeb(s.Link)) return;
         ReadList.Add(new[] { s.Link });
@@ -1914,7 +1961,7 @@ class FeedsForm : Form
         Render();
     }
 
-    void OpenReader(Story s)
+    public void OpenReader(Story s)
     {
         if (!IsWeb(s.Link)) return;
         ReadList.Add(new[] { s.Link });
@@ -1987,6 +2034,7 @@ class FeedsForm : Form
         if (last.Unread != badge || last.Accent != badgeAccent) SetBadge(last.Unread, last.Accent);
         EnsurePosition();
         surface.Push(Handle, c.X, c.Y);
+        if (main != null && !main.IsDisposed) main.Reload();
         if (!HubHid) ShowWindow(Handle, 8); // SW_SHOWNA
         if (layer == 0) SetWindowPos(Handle, new IntPtr(1), 0, 0, 0, 0, 0x1 | 0x2 | 0x10);
         else if (layer == 2) SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, 0x1 | 0x2 | 0x10);
@@ -2069,7 +2117,8 @@ class FeedsForm : Form
         var unreadBy = Visible().Where(s => !ReadList.Has(s.Link)).GroupBy(s => s.Src).ToDictionary(grp => grp.Key, grp => grp.Count());
         int unread = f.Unread = unreadBy.Values.Sum();
 
-        string family = c.FontName != "" && Draw.Has(c.FontName) ? c.FontName : Theme.IsTerm(c.ThemeName) ? Theme.Mono : Draw.Family;
+        bool sig = th.Sig && SigUI.HasImpact;
+        string family = c.FontName != "" && Draw.Has(c.FontName) ? c.FontName : Theme.IsTerm(c.ThemeName) ? Theme.Mono : sig ? SigUI.Body : Draw.Family;
         f.Margin = (int)(16 * u);
         float pad = 16 * u;
         int cardW = (int)(c.Width * u);
@@ -2082,13 +2131,15 @@ class FeedsForm : Form
         using (var subF = new Font(family, 7.5f * u * px, GraphicsUnit.Point))
         using (var tabF = new Font(family, 8f * u * px, FontStyle.Bold, GraphicsUnit.Point))
         using (var footF = new Font(family, 8f * u * px, GraphicsUnit.Point))
+        using (var impF = new Font(SigUI.Impact, 18f * u * px, GraphicsUnit.Point))
+        using (var impS = new Font(SigUI.Impact, 11f * u * px, GraphicsUnit.Point))
         using (var measure = new Bitmap(1, 1))
         using (var mg = Graphics.FromImage(measure))
         {
             mg.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-            float inner = cardW - pad * 2, textL = 17 * u, vpad = 11 * u;
+            float inner = cardW - pad * 2, textL = (sig ? 12 : 17) * u, vpad = 11 * u;
             float lineH = headF.GetHeight(mg), subH = subF.GetHeight(mg);
-            float timeW = Math.Max(mg.MeasureString("00:00", subF).Width, mg.MeasureString("00 May", subF).Width);
+            float timeW = sig ? mg.MeasureString("30 NOV", impS).Width : Math.Max(mg.MeasureString("00:00", subF).Width, mg.MeasureString("00 May", subF).Width);
             var heights = shown.Select(s =>
             {
                 float tw = Math.Max(1, inner - textL - timeW - 8 * u - (hasImage(s) ? 100 * u : 0));
@@ -2098,7 +2149,7 @@ class FeedsForm : Form
             float hdrH = c.ShowHeader ? 58 * u : 0, footH = c.UnreadBadge ? 40 * u : 0;
 
             // tab labels in capitals, each followed by its unread count (for Saved, how many are saved); rows wrap if they don't fit
-            float tabH = 34 * u, tabGap = 20 * u, tabX = 0, tabY = 0;
+            float tabH = (sig ? 28 : 34) * u, tabGap = (sig ? 0 : 20) * u, tabX = 0, tabY = 0;
             var tabRects = new List<RectangleF>(); var tabLabels = new List<string>(); var tabCounts = new List<string>(); var tabLabelW = new List<float>(); var tabCountW = new List<float>();
             foreach (int id in tabIds)
             {
@@ -2106,7 +2157,7 @@ class FeedsForm : Form
                 int n = id == -1 ? unread : id == -2 ? Saved.Items.Count : unreadBy.ContainsKey(id) ? unreadBy[id] : 0;
                 string count = n > 999 ? "999+" : n > 0 ? n.ToString() : "";
                 float lw = mg.MeasureString(label, tabF, 9999, FmtTab).Width, cw = count == "" ? 0 : mg.MeasureString(count, tabF, 9999, FmtTab).Width;
-                float w = Math.Min(inner, lw + (count == "" ? 0 : 6 * u + cw));
+                float w = Math.Min(inner, lw + (count == "" ? 0 : 6 * u + cw) + (sig ? 14 * u : 0));
                 if (tabX > 0 && tabX + w > inner) { tabX = 0; tabY += tabH; }
                 tabRects.Add(new RectangleF(tabX, tabY, w, tabH)); tabLabels.Add(label); tabCounts.Add(count); tabLabelW.Add(lw); tabCountW.Add(cw);
                 tabX += w + tabGap;
@@ -2131,7 +2182,7 @@ class FeedsForm : Form
                 g.PixelOffsetMode = PixelOffsetMode.HighQuality;
 
                 var card = new RectangleF(f.Margin, f.Margin, cardW, cardH);
-                float rad = 16 * u * c.Round / 100f;
+                float rad = sig ? 0 : 16 * u * c.Round / 100f;
                 if (c.Shadow)
                     shadow.Paint(g, f.WinW, f.WinH, card + "|" + rad + "|" + u + "|" + c.Opacity, sg =>
                     {
@@ -2140,6 +2191,7 @@ class FeedsForm : Form
                             using (var b = new SolidBrush(Color.FromArgb((int)(16 * Math.Max(0.35f, c.Opacity / 100f) / i), 0, 0, 0))) sg.FillPath(b, p);
                     });
                 Draw.Fill(g, card, rad, Color.FromArgb(255 * c.Opacity / 100, th.Bg));
+                if (sig) Draw.Fill(g, new RectangleF(card.X, card.Y, card.Width, 5 * u), 0, accent); // the orange rule across the top
                 if (c.Border) Draw.Stroke(g, card, rad, th.Light ? Color.FromArgb(34, 0, 0, 0) : Color.FromArgb(30, 255, 255, 255), 1);
 
                 using (var text = new SolidBrush(th.Text))
@@ -2156,6 +2208,27 @@ class FeedsForm : Form
                         f.GearHit = new RectangleF(right - bs, hy, bs, bs);
                         f.RefreshHit = new RectangleF(f.GearHit.X - 8 * u - bs, hy, bs, bs);
                         var tile = new RectangleF(x, hy, bs, bs);
+                        if (sig)
+                        {
+                            string stitle = (c.Title.Trim() == "" ? "Feeds" : c.Title.Trim()).ToUpperInvariant();
+                            using (var kf = new Font(family, 6.5f * u * px, FontStyle.Bold, GraphicsUnit.Point))
+                            using (var kb = new SolidBrush(accentInk))
+                            {
+                                g.DrawString("HEADLINES", kf, kb, new RectangleF(x, y + 14 * u, 120 * u, kf.GetHeight(g) + 2), FmtTab);
+                                g.DrawString(stitle, impF, text, new RectangleF(x, y + 14 * u + kf.GetHeight(g) - 2 * u, Math.Max(1, f.RefreshHit.X - 8 * u - x), impF.GetHeight(g) + u), FmtTitle1);
+                            }
+                            foreach (var btn in new[] { f.RefreshHit, f.GearHit }) Draw.Stroke(g, RectangleF.Inflate(btn, -2 * u, -2 * u), 0, th.Text, 1);
+                            UI.Glyph(g, "gear", RectangleF.Inflate(f.GearHit, -9 * u, -9 * u), th.Text);
+                            if (Busy)
+                            {
+                                float sweep = (float)(DateTime.Now.TimeOfDay.TotalMilliseconds / 3 % 360);
+                                using (var pen = new Pen(accent, 1.8f * u) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                                    g.DrawArc(pen, RectangleF.Inflate(f.RefreshHit, -10 * u, -10 * u), sweep, 270);
+                            }
+                            else UI.Glyph(g, "sync", RectangleF.Inflate(f.RefreshHit, -9 * u, -9 * u), th.Text);
+                            y += hdrH;
+                        }
+                        else {
                         Draw.Fill(g, tile, 9 * u, Color.FromArgb(th.Light ? 30 : 40, accent));
                         Draw.Stroke(g, tile, 9 * u, Color.FromArgb(110, accent), 1);
                         UI.Glyph(g, "rss", RectangleF.Inflate(tile, -8 * u, -8 * u), accentInk);
@@ -2177,6 +2250,7 @@ class FeedsForm : Form
                         else UI.Glyph(g, "sync", RectangleF.Inflate(f.RefreshHit, -8 * u, -8 * u), th.Text);
                         g.DrawLine(line, card.X + 1, y + hdrH - 0.5f, card.Right - 1, y + hdrH - 0.5f);
                         y += hdrH;
+                        }
                     }
 
                     for (int i = 0; i < tabIds.Count; i++)
@@ -2186,13 +2260,15 @@ class FeedsForm : Form
                         bool sel = tabIds[i] == tab;
                         float th2 = tabF.GetHeight(g), ty = r.Y + (tabH - th2) / 2 - u;
                         float labelW = Math.Max(1, r.Width - (tabCounts[i] == "" ? 0 : 6 * u + tabCountW[i]));
-                        using (var ink = new SolidBrush(sel ? th.Text : th.Sub)) g.DrawString(tabLabels[i], tabF, ink, new RectangleF(r.X, ty, labelW, th2 + 2), FmtTab);
+                        float po = sig ? 7 * u : 0; // Signal tabs are blocks: the selected one is filled with the text colour
+                        if (sig && sel) Draw.Fill(g, r, 0, th.Text);
+                        using (var ink = new SolidBrush(sig && sel ? th.Bg : sel ? th.Text : th.Sub)) g.DrawString(tabLabels[i], tabF, ink, new RectangleF(r.X + po, ty, labelW - po * 2 + (sig ? 0 : 0), th2 + 2), FmtTab);
                         if (tabCounts[i] != "")
-                            using (var ink = new SolidBrush(sel ? accentInk : th.Sub))
-                                g.DrawString(tabCounts[i], tabF, ink, new RectangleF(r.X + Math.Min(tabLabelW[i], labelW) + 6 * u, ty, tabCountW[i] + 2, th2 + 2), FmtTab);
-                        if (sel) Draw.Fill(g, new RectangleF(r.X, r.Bottom - 2 * u, r.Width, 2 * u), u, accent);
+                            using (var ink = new SolidBrush(sig && sel ? th.Bg : sel || sig ? accentInk : th.Sub))
+                                g.DrawString(tabCounts[i], tabF, ink, new RectangleF(r.X + po + Math.Min(tabLabelW[i], labelW - po * 2) + 6 * u, ty, tabCountW[i] + 2, th2 + 2), FmtTab);
+                        if (sel && !sig) Draw.Fill(g, new RectangleF(r.X, r.Bottom - 2 * u, r.Width, 2 * u), u, accent);
                     }
-                    if (tabsH > 0) g.DrawLine(line, card.X + 1, y + tabsH - 0.5f, card.Right - 1, y + tabsH - 0.5f);
+                    if (tabsH > 0) using (var rule = new Pen(sig ? th.Text : th.Line, 1)) g.DrawLine(rule, card.X + 1, y + tabsH - 0.5f, card.Right - 1, y + tabsH - 0.5f);
                     y += tabsH;
 
                     var listArea = new RectangleF(card.X, y, card.Width, visibleH);
@@ -2219,9 +2295,15 @@ class FeedsForm : Form
                         float textRight = right - (hasImage(s) ? 100 * u : 0), tx = x + textL, ty = iy + vpad;
                         float tw = Math.Max(1, textRight - tx - timeW - 8 * u);
                         float titleH = Math.Min(g.MeasureString(s.Title, titleFont, (int)tw).Height, lineH * (c.TwoLines ? 2 : 1));
-                        if (!isRead) Draw.Fill(g, new RectangleF(x, ty + (lineH - 8 * u) / 2, 8 * u, 8 * u), 4 * u, accent);
+                        if (sig)
+                        {
+                            Color feed = s.Src >= 0 && s.Src < sources.Count ? sources[s.Src].Color : accent; // a bar in the feed's colour
+                            Draw.Fill(g, new RectangleF(x, ty, 4 * u, titleH + (c.ShowSource ? subH + 3 * u : 0)), 0, isRead ? Color.FromArgb(120, feed) : feed);
+                        }
+                        else if (!isRead) Draw.Fill(g, new RectangleF(x, ty + (lineH - 8 * u) / 2, 8 * u, 8 * u), 4 * u, accent);
                         g.DrawString(s.Title, titleFont, isRead ? readInk : text, new RectangleF(tx, ty, tw, titleH + 1), fmtT);
-                        g.DrawString(Stamp(s.When), subF, sub, new RectangleF(textRight - timeW, ty + (lineH - subH) / 2, timeW, subH + 2 * u), FmtRight);
+                        if (sig) g.DrawString(Ago(s.When).ToUpperInvariant(), impS, isRead ? sub : text, new RectangleF(textRight - timeW, ty, timeW, impS.GetHeight(g) + 2 * u), FmtRight);
+                        else g.DrawString(Stamp(s.When), subF, sub, new RectangleF(textRight - timeW, ty + (lineH - subH) / 2, timeW, subH + 2 * u), FmtRight);
                         if (c.ShowSource)
                             g.DrawString(SourceOf(s, sources), subF, sub, new RectangleF(tx, ty + titleH + 3 * u, Math.Max(1, textRight - tx), subH + 2 * u), FmtSource);
                         if (hasImage(s))
@@ -2255,7 +2337,7 @@ class FeedsForm : Form
                                 g.FillRectangle(lg, card.X + 1, y + visibleH - fh, card.Width - 2, fh);
                         float barH = Math.Max(24 * u, visibleH * visibleH / listH);
                         float by = y + (visibleH - barH) * scrollIn / f.MaxScroll;
-                        Draw.Fill(g, new RectangleF(card.Right - 6 * u, by, 3 * u, barH), 1.5f * u, th.Light ? Color.FromArgb(50, 0, 0, 0) : Color.FromArgb(50, 255, 255, 255));
+                        Draw.Fill(g, new RectangleF(card.Right - 6 * u, by, 3 * u, barH), sig ? 0 : 1.5f * u, th.Light ? Color.FromArgb(50, 0, 0, 0) : Color.FromArgb(50, 255, 255, 255));
                     }
                     y += visibleH;
 
@@ -2266,13 +2348,21 @@ class FeedsForm : Form
                         string status = Busy && FetchedAt == DateTime.MinValue ? "Loading…" : offline ? "Offline" : Busy ? "Updating…"
                             : unread + " unread" + (Errors.Count > 0 ? "  ·  " + Errors.Count + " unavailable" : "");
                         float sh = tabF.GetHeight(g), fh = footF.GetHeight(g);
-                        using (var ink = new SolidBrush(offline ? th.Sub : accentInk))
-                            g.DrawString(status, tabF, ink, new RectangleF(x, y + (footH - sh) / 2, Math.Max(1, (right - x) * 0.6f), sh + 2), FmtSource);
-                        string open = "Open in App";
-                        float ow = g.MeasureString(open, footF, 9999, FmtTab).Width, ic = 13 * u, ox = right - ow, ix = ox - 6 * u - ic;
+                        using (var ink = new SolidBrush(offline || sig ? th.Sub : accentInk))
+                            g.DrawString(sig ? status.ToUpperInvariant() : status, tabF, ink, new RectangleF(x, y + (footH - sh) / 2, Math.Max(1, (right - x) * 0.6f), sh + 2), FmtSource);
+                        string open = sig ? "OPEN IN APP  \u2192" : "Open in App";
+                        float ow = g.MeasureString(open, sig ? tabF : footF, 9999, FmtTab).Width, ic = 13 * u, ox = right - ow, ix = ox - 6 * u - ic;
+                        if (sig)
+                        {
+                            using (var ink = new SolidBrush(accentInk)) g.DrawString(open, tabF, ink, new RectangleF(ox, y + (footH - sh) / 2, ow + 4 * u, sh + 2), FmtTab);
+                            f.OpenHit = RectangleF.FromLTRB(ox - 6 * u, y, card.Right, y + footH);
+                        }
+                        else
+                        {
                         g.DrawString(open, footF, sub, new RectangleF(ox, y + (footH - fh) / 2, ow + 2, fh + 2), FmtTab);
                         UI.Glyph(g, "open", new RectangleF(ix, y + (footH - ic) / 2, ic, ic), th.Sub);
                         f.OpenHit = RectangleF.FromLTRB(ix - 4 * u, y, card.Right, y + footH);
+                        }
                     }
                 }
             }
@@ -2305,6 +2395,7 @@ class FeedsForm : Form
             if (web) menu.Items.Add(Item("Copy link", false, () => { try { Clipboard.SetText(story.Link); } catch { } }));
             menu.Items.Add(new ToolStripSeparator());
         }
+        menu.Items.Add(Item("Open Kinetik Feeds", false, OpenMain));
         menu.Items.Add(Item("Add a feed…", false, () => OpenSettings("Feeds")));
         menu.Items.Add(Item(Busy ? "Updating…" : "Refresh now", false, FetchAll));
         var names = c.List;
@@ -2345,6 +2436,7 @@ class ReaderForm : Form
     [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)] static extern int SetWindowTheme(IntPtr h, string app, string id);
 
     readonly Story story;
+    readonly SigUI.Pal P;
     readonly RichTextBox body = new RichTextBox();
     readonly CancellationTokenSource cancel = new CancellationTokenSource();
 
@@ -2356,25 +2448,34 @@ class ReaderForm : Form
         Icon = app.AppIcon;
         AutoScaleMode = AutoScaleMode.None;
         StartPosition = FormStartPosition.CenterScreen;
-        BackColor = UI.Page; ForeColor = UI.Text; Font = UI.F(13);
+        P = SigUI.Palette(Theme.Get(app.Cfg.ThemeName).Light, app.Cfg.Accent); // the reader always reads in the Signal look
+        BackColor = P.Bg; ForeColor = P.Ink; Font = UI.F(13);
         ClientSize = new Size(UI.I(760), UI.I(820));
         MinimumSize = new Size(UI.I(480), UI.I(360));
         KeyPreview = true;
         KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape) Close(); };
 
-        var head = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = UI.Page, Padding = new Padding(UI.I(32), UI.I(24), UI.I(32), UI.I(8)) };
-        head.Controls.Add(new Label { Text = story.Title, Font = UI.F(22, FontStyle.Bold), ForeColor = UI.Text, MaximumSize = new Size(ClientSize.Width - UI.I(64), 0), AutoSize = true });
-        head.Controls.Add(new Label { Text = (source + "  ·  " + FeedsForm.Stamp(story.When)).Trim(' ', '·'), Font = UI.F(12.5f), ForeColor = UI.Sub, AutoSize = true, Margin = new Padding(0, UI.I(4), 0, UI.I(12)) });
-        var buttons = new FlowLayoutPanel { AutoSize = true, WrapContents = false, BackColor = UI.Page };
-        var open = UI.Btn("Open in browser", (s, e) => { try { Process.Start(new ProcessStartInfo(story.Link) { UseShellExecute = true }); } catch { } }, true);
+        int headW = ClientSize.Width - UI.I(64);
+        var head = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = P.Bg, Padding = new Padding(UI.I(32), UI.I(24), UI.I(32), UI.I(8)) };
+        head.Controls.Add(new Label { Text = (source + "  ·  " + FeedsForm.Stamp(story.When)).Trim(' ', '·').ToUpperInvariant(), Font = new Font(SigUI.Body, 12 * UI.S, FontStyle.Bold, GraphicsUnit.Pixel), ForeColor = P.Acc, AutoSize = true, Margin = new Padding(0, 0, 0, UI.I(4)) });
+        head.Controls.Add(new Label { Text = story.Title.ToUpperInvariant(), Font = new Font(SigUI.Impact, 34 * UI.S, GraphicsUnit.Pixel), ForeColor = P.Ink, MaximumSize = new Size(headW, 0), AutoSize = true, Margin = new Padding(0) });
+        head.Controls.Add(new Panel { Height = UI.I(5), Width = headW, BackColor = P.Ink, Margin = new Padding(0, UI.I(10), 0, UI.I(14)) });
+        var buttons = new FlowLayoutPanel { AutoSize = true, WrapContents = false, BackColor = P.Bg };
+        Func<string, EventHandler, Color, Button> sb = (text, click, col) =>
+        {
+            var b = new Button { Text = text, FlatStyle = FlatStyle.Flat, BackColor = P.Bg, ForeColor = col, Font = UI.F(13, FontStyle.Bold), AutoSize = true, MinimumSize = new Size(UI.I(84), UI.I(32)), Padding = new Padding(UI.I(8), 0, UI.I(8), 0), UseVisualStyleBackColor = false, Cursor = Cursors.Hand, Margin = new Padding(0, 0, UI.I(8), 0) };
+            b.FlatAppearance.BorderColor = col; b.FlatAppearance.MouseOverBackColor = P.Hover; b.FlatAppearance.MouseDownBackColor = P.Hover;
+            b.Click += click;
+            return b;
+        };
+        var open = sb("Open in browser", (s, e) => { try { Process.Start(new ProcessStartInfo(story.Link) { UseShellExecute = true }); } catch { } }, P.Acc);
         Button save = null;
-        save = UI.Btn(Saved.Has(story.Link) ? "Saved" : "Save for later", (s, e) => { app.Save(story); save.Text = "Saved"; });
-        open.Margin = new Padding(0, 0, UI.I(8), 0);
+        save = sb(Saved.Has(story.Link) ? "Saved" : "Save for later", (s, e) => { app.Save(story); save.Text = "Saved"; }, P.Ink);
         buttons.Controls.Add(open); buttons.Controls.Add(save);
         head.Controls.Add(buttons);
 
-        var wrap = new Panel { Dock = DockStyle.Fill, BackColor = UI.Page, Padding = new Padding(UI.I(32), UI.I(8), UI.I(24), UI.I(24)) };
-        body.Dock = DockStyle.Fill; body.BorderStyle = BorderStyle.None; body.BackColor = UI.Page; body.ForeColor = UI.Sub; body.Font = UI.F(15);
+        var wrap = new Panel { Dock = DockStyle.Fill, BackColor = P.Bg, Padding = new Padding(UI.I(32), UI.I(8), UI.I(24), UI.I(24)) };
+        body.Dock = DockStyle.Fill; body.BorderStyle = BorderStyle.None; body.BackColor = P.Bg; body.ForeColor = P.Mute; body.Font = new Font("Georgia", 17 * UI.S, GraphicsUnit.Pixel);
         body.ReadOnly = true; body.DetectUrls = false; body.TabStop = false; body.Text = "Loading…";
         wrap.Controls.Add(body);
         Controls.Add(wrap); Controls.Add(head);
@@ -2383,8 +2484,8 @@ class ReaderForm : Form
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
-        KinetikSuite.Look.Current.Window(Handle); // title bar in the Kinetik apps' theme
-        SetWindowTheme(body.Handle, "DarkMode_Explorer", null);
+        SigUI.Chrome(Handle, P); // title bar in the Signal colours
+        SetWindowTheme(body.Handle, P.Light ? "Explorer" : "DarkMode_Explorer", null);
     }
 
     protected override void OnShown(EventArgs e)
@@ -2410,12 +2511,12 @@ class ReaderForm : Form
             body.Text = error != null ? "Couldn't load the page: " + error : "No article text found on this page. It may need a browser to load. Use Open in browser.";
             return;
         }
-        body.ForeColor = UI.Text;
+        body.ForeColor = P.Ink;
         foreach (var b in blocks)
         {
             body.SelectionStart = body.TextLength; body.SelectionLength = 0;
-            body.SelectionFont = b.Key ? UI.F(18, FontStyle.Bold) : UI.F(15);
-            body.SelectionColor = UI.Text;
+            body.SelectionFont = b.Key ? new Font(SigUI.Body, 21 * UI.S, FontStyle.Bold, GraphicsUnit.Pixel) : new Font("Georgia", 17 * UI.S, GraphicsUnit.Pixel);
+            body.SelectionColor = P.Ink;
             body.SelectedText = b.Value + "\n\n";
         }
         body.Select(0, 0);

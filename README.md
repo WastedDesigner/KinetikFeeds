@@ -9,11 +9,21 @@
 It's a small portable app with no installer. It's a companion to [Kinetik Stats](https://github.com/WastedDesigner/Kinetik), the taskbar system monitor, and [Kinetik Calendar](https://github.com/WastedDesigner/KinetikCalendar), and shares their look.
 
 <p>
-  <img src="screenshots/widget.png" alt="Kinetik Feeds in the Midnight theme, with headlines from four feeds" width="400">
-  <img src="screenshots/widget-light.png" alt="Kinetik Feeds in the Light theme" width="400">
+  <img src="screenshots/widget.png" alt="Kinetik Feeds in the Signal Dark theme, with headlines from four feeds" width="400">
+  <img src="screenshots/widget-light.png" alt="Kinetik Feeds in the Signal Light theme" width="400">
 </p>
 
 > **About this project:** I made this for my own desktop and decided to share it in case anyone else finds it useful. If you run into a bug or have an idea for a feature, please [open an issue](../../issues).
+
+## What's new in 3.0
+
+- **The Signal look**, shared with Kinetik Stats, Notes, Hub and Calendar: Impact headings, square corners, one orange accent and a rule across the top. Signal Dark and Signal Light are the new default themes (your old theme stays selectable under Look). The first start after updating switches the widget to Signal Dark once.
+- **A main window.** Click the tray icon or **Open in App**: a big unread count, a numbered headline list with search (Ctrl+F), feeds and Saved in the sidebar, and a reading rail with Open reader, Save and Browser buttons. Double-click or Enter opens the reader; right-click for the headline menu.
+- **Reader view** restyled to match.
+
+<p align="center">
+  <img src="screenshots/main-window.png" alt="The Kinetik Feeds main window in Signal Dark" width="800">
+</p>
 
 ## What's new in 2.1
 

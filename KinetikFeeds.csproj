@@ -20,7 +20,7 @@
     <NoWarn>SYSLIB0014;WFO1000;CS0618</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="KinetikFeeds.cs;SuiteSupport.cs" />
+    <Compile Include="KinetikFeeds.cs;SuiteSupport.cs;SignalUI.cs" />
     <EmbeddedResource Include="icon.ico" LogicalName="icon.ico" />
   </ItemGroup>
 </Project>
