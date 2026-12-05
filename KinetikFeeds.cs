@@ -24,11 +24,11 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Kinetik Feeds")]
 [assembly: AssemblyProduct("Kinetik Feeds")]
 [assembly: AssemblyCopyright("Copyright © 2026 Akila Sella Hennedige")]
-[assembly: AssemblyVersion("3.0.1.0")]
+[assembly: AssemblyVersion("3.0.2.0")]
 
 static class Program
 {
-    public const string Version = "3.0.1";
+    public const string Version = "3.0.2";
     // --demo: made-up feeds and headlines, nothing fetched, read from or saved to this PC.
     // "--theme Name" picks its theme (for screenshots).
     public static bool Demo;
@@ -435,7 +435,7 @@ class Theme
         new Theme("Signal Dark", C(13, 14, 15), C(244, 241, 234), C(141, 146, 150), C(255, 90, 0), false),
         new Theme("Signal Light", C(247, 243, 235), C(8, 8, 7), C(107, 102, 92), C(255, 90, 0), true),
         new Theme("Runner Dark", C(18, 22, 24), C(247, 247, 242), C(176, 190, 192), C(255, 242, 0), false),
-        new Theme("Runner Light", C(244, 244, 242), C(10, 10, 10), C(76, 85, 85), C(255, 242, 0), true),
+        new Theme("Runner Light", C(244, 244, 242), C(10, 10, 10), C(76, 85, 85), C(0, 150, 220), true),
     };
 
     // Only the four Signal and Runner themes exist; a name saved by an older version maps to the nearest one.
