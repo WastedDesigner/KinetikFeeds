@@ -28,7 +28,7 @@ using Microsoft.Win32;
 
 static class Program
 {
-    public const string Version = "3.0.2";
+    public const string Version = "3.0.3";
     // --demo: made-up feeds and headlines, nothing fetched, read from or saved to this PC.
     // "--theme Name" picks its theme (for screenshots).
     public static bool Demo;
@@ -432,23 +432,35 @@ class Theme
 
     public static readonly Theme[] All =
     {
-        new Theme("Signal Dark", C(13, 14, 15), C(244, 241, 234), C(141, 146, 150), C(255, 90, 0), false),
-        new Theme("Signal Light", C(247, 243, 235), C(8, 8, 7), C(107, 102, 92), C(255, 90, 0), true),
-        new Theme("Runner Dark", C(18, 22, 24), C(247, 247, 242), C(176, 190, 192), C(255, 242, 0), false),
-        new Theme("Runner Light", C(244, 244, 242), C(10, 10, 10), C(76, 85, 85), C(0, 150, 220), true),
+        new Theme("Signal dark", C(13, 14, 15), C(244, 241, 234), C(141, 146, 150), C(255, 90, 0), false),
+        new Theme("Signal OLED", C(0, 0, 0), C(244, 241, 234), C(141, 146, 150), C(255, 90, 0), false),
+        new Theme("Signal light", C(247, 243, 235), C(8, 8, 7), C(107, 102, 92), C(255, 90, 0), true),
+        new Theme("Runner dark", C(18, 22, 24), C(247, 247, 242), C(176, 190, 192), C(255, 242, 0), false),
+        new Theme("Runner OLED", C(0, 0, 0), C(247, 247, 242), C(176, 190, 192), C(255, 242, 0), false),
+        new Theme("Runner light", C(244, 244, 242), C(10, 10, 10), C(76, 85, 85), C(0, 150, 220), true),
+        new Theme("Runner cyan", C(10, 29, 44), C(233, 249, 250), C(157, 198, 208), C(0, 235, 230), false),
     };
 
     // Only the four Signal and Runner themes exist; a name saved by an older version maps to the nearest one.
     public static string Canon(string name)
     {
-        foreach (var t in All) if (t.Name == name) return name;
+        if (name == "Auto" || name == "App") return name;
+        foreach (var t in All) if (string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase)) return t.Name;
         return name == "Light" || name == "Paper" || name == "Frost" ? "Signal Light" : "Signal Dark";
     }
 
     public static Theme Get(string name)
     {
         name = Canon(name);
-        foreach (var t in All) if (t.Name == name) return t;
+        // "App" follows the theme and accent colour every Kinetik app shares; named after it so Signal / Runner styling applies.
+        if (name == "App") { var l = KinetikSuite.Look.Current; return new Theme(l.Name ?? "Signal dark", l.Card, l.Text, l.Sub, l.Accent, l.Light); }
+        if (name == "Auto")
+        {
+            bool light = false;
+            try { using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize")) light = k != null && Convert.ToInt32(k.GetValue("AppsUseLightTheme", 0)) == 1; } catch { }
+            return Get(light ? "Signal light" : "Signal dark");
+        }
+        foreach (var t in All) if (string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase)) return t;
         return All[0];
     }
 }
@@ -1438,7 +1450,7 @@ class ThemeTile : Control
         if (sel > 0) Draw.Stroke(g, outer, UI.I(10), Color.FromArgb((int)(255 * sel), UI.Accent), 2);
         var inner = new RectangleF(UI.I(8), UI.I(8), Width - UI.I(16), Height - UI.I(34));
         Mini(g, inner, Theme.Get(ThemeName));
-        TextRenderer.DrawText(g, ThemeName.ToUpperInvariant(), UI.F(11, FontStyle.Bold), new Rectangle(0, Height - UI.I(26), Width, UI.I(20)), Selected ? UI.Text : UI.Sub,
+        TextRenderer.DrawText(g, (ThemeName == "Auto" ? "Match Windows" : ThemeName == "App" ? "Match app theme" : ThemeName).ToUpperInvariant(), UI.F(11, FontStyle.Bold), new Rectangle(0, Height - UI.I(26), Width, UI.I(20)), Selected ? UI.Text : UI.Sub,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
     }
 
@@ -2871,9 +2883,9 @@ class SettingsForm : Form
         Section("Theme");
         var gallery = new FlowLayoutPanel { Width = contentW + UI.I(8), AutoSize = true, MaximumSize = new Size(contentW + UI.I(8), 0), BackColor = UI.Page, Margin = new Padding(0, 0, 0, UI.I(6)) };
         var tiles = new List<ThemeTile>();
-        foreach (var name in Theme.All.Select(t => t.Name))
+        foreach (var name in new[] { "Auto", "App" }.Concat(Theme.All.Select(t => t.Name)))
         {
-            var tile = new ThemeTile(name, c.ThemeName == name);
+            var tile = new ThemeTile(name, string.Equals(c.ThemeName, name, StringComparison.OrdinalIgnoreCase));
             tile.Click += (s, e) =>
             {
                 c.ThemeName = ((ThemeTile)s).ThemeName;
