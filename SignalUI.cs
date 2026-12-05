@@ -11,20 +11,45 @@ using System.Windows.Forms;
 
 static class SigUI
 {
-    public struct Pal { public Color Bg, Panel, Ink, Mute, Rule, Acc, AccInk, Hover; public bool Light; }
+    public struct Pal { public Color Bg, Panel, Ink, Mute, Rule, Acc, AccT, AccInk, Hover; public bool Light; }
 
     static Color C(int r, int g, int b) { return Color.FromArgb(r, g, b); }
 
-    // Dark or light Signal colours; accent is an ARGB from Settings (0 = Signal orange).
-    public static Pal Palette(bool light, int accent)
+    // Signal or Runner colours, dark or light; accent is an ARGB from Settings (0 = the theme's own: orange or yellow).
+    public static Pal Palette(Theme th, int accent)
     {
-        var p = light
-            ? new Pal { Bg = C(247, 243, 235), Panel = C(255, 253, 248), Ink = C(8, 8, 7), Mute = C(107, 102, 92), Rule = C(217, 211, 197), Hover = C(236, 231, 219), Light = true }
-            : new Pal { Bg = C(13, 14, 15), Panel = C(22, 24, 26), Ink = C(244, 241, 234), Mute = C(141, 146, 150), Rule = C(42, 45, 48), Hover = C(30, 33, 35) };
-        p.Acc = accent != 0 ? Color.FromArgb(255, Color.FromArgb(accent)) : C(255, 90, 0);
+        Runner = th.Runner;
+        var p = th.Runner
+            ? th.Light
+                ? new Pal { Bg = C(244, 244, 242), Panel = C(255, 255, 255), Ink = C(10, 10, 10), Mute = C(76, 85, 85), Rule = C(225, 227, 225), Hover = C(235, 237, 235), Light = true }
+                : new Pal { Bg = C(18, 22, 24), Panel = C(24, 29, 31), Ink = C(247, 247, 242), Mute = C(176, 190, 192), Rule = C(40, 47, 49), Hover = C(31, 37, 39) }
+            : th.Light
+                ? new Pal { Bg = C(247, 243, 235), Panel = C(255, 253, 248), Ink = C(8, 8, 7), Mute = C(107, 102, 92), Rule = C(217, 211, 197), Hover = C(236, 231, 219), Light = true }
+                : new Pal { Bg = C(13, 14, 15), Panel = C(22, 24, 26), Ink = C(244, 241, 234), Mute = C(141, 146, 150), Rule = C(42, 45, 48), Hover = C(30, 33, 35) };
+        p.Acc = accent != 0 ? Color.FromArgb(255, Color.FromArgb(accent)) : th.Accent;
         float lum = (0.3f * p.Acc.R + 0.59f * p.Acc.G + 0.11f * p.Acc.B) / 255;
         p.AccInk = lum > 0.55f ? C(8, 8, 7) : Color.White;
+        p.AccT = p.Light && lum > 0.6f ? Draw.Mix(p.Acc, Color.Black, 0.6f) : p.Acc; // accent as text: yellow on paper needs darkening
         return p;
+    }
+
+    // The same colours as the suite's shared Look, so Settings and the dialogs use the shared controls in Signal/Runner.
+    static Settings bound; static string boundKey; static KinetikSuite.Look boundLook;
+    public static void Bind(Settings s)
+    {
+        bound = s;
+        KinetikSuite.Look.Provider = () =>
+        {
+            string key = bound.ThemeName + "|" + bound.Accent;
+            if (key != boundKey)
+            {
+                var th = Theme.Get(bound.ThemeName); var p = Palette(th, bound.Accent);
+                boundLook = new KinetikSuite.Look { Name = th.Name, Light = th.Light, Bg = p.Bg, Nav = p.Bg, Card = p.Panel, Hover = p.Hover, Field = p.Panel, Border = p.Rule, Text = p.Ink, Sub = p.Mute, Accent = p.Acc, OnAccent = p.AccInk,
+                    Warn = th.Light ? C(200, 40, 40) : C(255, 110, 110), Good = th.Light ? C(20, 140, 70) : C(110, 210, 140) };
+                boundKey = key;
+            }
+            return boundLook;
+        };
     }
 
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
@@ -37,7 +62,8 @@ static class SigUI
 
     static bool? imp, bah;
     public static bool HasImpact { get { if (imp == null) imp = Draw.Has("Impact"); return imp.Value; } }
-    public static string Impact { get { return HasImpact ? "Impact" : Draw.Family; } }
+    public static bool Runner; // Runner headings are condensed Bahnschrift rather than Impact
+    public static string Impact { get { return Runner && Draw.Has("Bahnschrift SemiBold Condensed") ? "Bahnschrift SemiBold Condensed" : HasImpact ? "Impact" : Draw.Family; } }
     public static string Body { get { if (bah == null) bah = Draw.Has("Bahnschrift"); return bah.Value ? "Bahnschrift" : Draw.Family; } }
 }
 
@@ -68,6 +94,7 @@ class MainForm : Form
     public MainForm(FeedsForm app)
     {
         this.app = app;
+        SigUI.Bind(app.Cfg);
         Text = "Kinetik Feeds";
         Icon = app.AppIcon;
         AutoScaleMode = AutoScaleMode.None;
@@ -88,7 +115,7 @@ class MainForm : Form
     void Theme()
     {
         var th = global::Theme.Get(c.ThemeName);
-        P = SigUI.Palette(th.Light, c.Accent);
+        P = SigUI.Palette(th, c.Accent);
         BackColor = P.Bg;
         search.BackColor = P.Panel; search.ForeColor = P.Ink;
         Invalidate();
@@ -238,7 +265,7 @@ class MainForm : Form
             Txt(g, big, bigF, P.Ink, new RectangleF(x0 - 4 * u, hy - 20 * u, bw + 40 * u, 150 * u), Left);
             string title = nav == -2 ? "Saved" : nav == -3 ? "Unread" : nav >= 0 && nav < sources.Count ? sources[nav].Name : "All headlines";
             float tx = x0 + bw + 14 * u;
-            Txt(g, rows.Count + (rows.Count == 1 ? " HEADLINE" : " HEADLINES"), F(11, FontStyle.Bold), P.Acc, new RectangleF(tx, ruleY - 62 * u, 300 * u, 16 * u), Left);
+            Txt(g, rows.Count + (rows.Count == 1 ? " HEADLINE" : " HEADLINES"), F(11, FontStyle.Bold), P.AccT, new RectangleF(tx, ruleY - 62 * u, 300 * u, 16 * u), Left);
             Txt(g, title.ToUpperInvariant(), Imp(34), P.Ink, new RectangleF(tx, ruleY - 50 * u, Math.Max(40 * u, x1 - tx - 235 * u), 46 * u), Left);
             Draw.Fill(g, new RectangleF(x0, ruleY, x1 - x0, 5 * u), 0, P.Ink);
 
@@ -288,7 +315,7 @@ class MainForm : Form
                 string key = "row:" + i;
                 if (isSel || hover == key) Draw.Fill(g, row, 0, P.Hover);
                 hits.Add(new KeyValuePair<RectangleF, string>(RectangleF.Intersect(row, listArea), key));
-                Txt(g, (i + 1).ToString("00"), F(12, isSel ? FontStyle.Bold : FontStyle.Regular), isSel ? P.Acc : P.Mute, new RectangleF(x0 + 6 * u, ry, 36 * u, rowH), new StringFormat { LineAlignment = StringAlignment.Center });
+                Txt(g, (i + 1).ToString("00"), F(12, isSel ? FontStyle.Bold : FontStyle.Regular), isSel ? P.AccT : P.Mute, new RectangleF(x0 + 6 * u, ry, 36 * u, rowH), new StringFormat { LineAlignment = StringAlignment.Center });
                 Color feed = s.Src >= 0 && s.Src < sources2.Count ? sources2[s.Src].Color : P.Acc;
                 Draw.Fill(g, new RectangleF(x0 + 44 * u, ry + 9 * u, 4 * u, rowH - 18 * u), 0, isRead ? Color.FromArgb(110, feed) : feed);
                 float ttx = x0 + 58 * u;
@@ -296,7 +323,7 @@ class MainForm : Form
                 float th = tf.GetHeight(g) * 2;
                 Txt(g, s.Title, tf, isRead ? P.Mute : P.Ink, new RectangleF(ttx, ry + (rowH - th) / 2, Math.Max(10, feedX - ttx - 14 * u), th), Wrap);
                 Txt(g, FeedsForm.SourceOf(s, sources2), F(12), P.Mute, new RectangleF(feedX, ry + (Saved.Has(s.Link) ? 10 * u : 0), feedW - 8 * u, rowH - (Saved.Has(s.Link) ? 20 * u : 0)), new StringFormat { LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap, Trimming = StringTrimming.EllipsisCharacter });
-                if (Saved.Has(s.Link)) Txt(g, "SAVED", F(10, FontStyle.Bold), P.Acc, new RectangleF(feedX, ry + rowH - 22 * u, feedW, 14 * u), Left);
+                if (Saved.Has(s.Link)) Txt(g, "SAVED", F(10, FontStyle.Bold), P.AccT, new RectangleF(feedX, ry + rowH - 22 * u, feedW, 14 * u), Left);
                 Txt(g, FeedsForm.Ago(s.When).ToUpperInvariant(), Imp(17), isRead ? P.Mute : P.Ink, new RectangleF(x1 - ageW, ry, ageW - 6 * u, rowH), new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap });
                 g.DrawLine(rule, x0, ry + rowH - 1, x1, ry + rowH - 1);
             }
@@ -321,7 +348,7 @@ class MainForm : Form
             string kick = (FeedsForm.SourceOf(sel, sources) + "  ·  ").ToUpperInvariant();
             var kf = F(11, FontStyle.Bold);
             Txt(g, kick, kf, P.Mute, new RectangleF(x, y, w, 16 * u), Left);
-            Txt(g, FeedsForm.Ago(sel.When) == "" ? "" : FeedsForm.Ago(sel.When).ToUpperInvariant() + " AGO", kf, P.Acc, new RectangleF(x + g.MeasureString(kick, kf, 9999, Left).Width - 4 * u, y, w, 16 * u), Left);
+            Txt(g, FeedsForm.Ago(sel.When) == "" ? "" : FeedsForm.Ago(sel.When).ToUpperInvariant() + " AGO", kf, P.AccT, new RectangleF(x + g.MeasureString(kick, kf, 9999, Left).Width - 4 * u, y, w, 16 * u), Left);
             y += 24 * u;
             var tf = Imp(28); var nf = F(11, FontStyle.Bold);
             string t = (sel.Title ?? "").ToUpperInvariant();
@@ -338,7 +365,7 @@ class MainForm : Form
             float bx = x;
             if (web)
             {
-                bx += Button(g, "Open reader", bx, y, "btn:read", P.Acc, P.Acc) + 8 * u;
+                bx += Button(g, "Open reader", bx, y, "btn:read", P.Acc, P.AccT) + 8 * u;
                 bx += Button(g, Saved.Has(sel.Link) ? "Saved" : "Save", bx, y, "btn:save", P.Ink, P.Ink) + 8 * u;
                 Button(g, "Browser ↗", bx, y, "btn:browser", P.Ink, P.Ink);
                 y += 32 * u + 22 * u;

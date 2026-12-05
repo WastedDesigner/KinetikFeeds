@@ -488,11 +488,14 @@ namespace KinetikSuite
 
         static Look current;
         static int readAt;
+        // Kinetik Feeds supplies its own Signal / Runner look here instead of the suite-wide one.
+        public static Func<Look> Provider;
         // Re-read every couple of seconds at most, so a theme picked in another Kinetik app shows up here too.
         public static Look Current
         {
             get
             {
+                if (Provider != null) return Provider();
                 if (current == null || unchecked(Environment.TickCount - readAt) > 2000) Reload();
                 return current;
             }
@@ -737,10 +740,8 @@ namespace KinetikSuite
     {
         public static System.Drawing.Drawing2D.GraphicsPath Round(System.Drawing.RectangleF r, float rad)
         {
-            var p = new System.Drawing.Drawing2D.GraphicsPath(); float d = Math.Max(0.5f, Math.Min(rad * 2, Math.Min(r.Width, r.Height)));
-            p.AddArc(r.X, r.Y, d, d, 180, 90); p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
-            p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90); p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
-            p.CloseFigure(); return p;
+            var p = new System.Drawing.Drawing2D.GraphicsPath(); // Signal and Runner are square
+            p.AddRectangle(r); return p;
         }
         public static void Fill(System.Drawing.Graphics g, System.Drawing.RectangleF r, float rad, System.Drawing.Color c)
         { using (var p = Round(r, rad)) using (var b = new System.Drawing.SolidBrush(c)) g.FillPath(b, p); }

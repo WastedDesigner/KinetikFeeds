@@ -17,7 +17,7 @@ It's a small portable app with no installer. It's a companion to [Kinetik Stats]
 
 ## What's new in 3.0
 
-- **The Signal look**, shared with Kinetik Stats, Notes, Hub and Calendar: Impact headings, square corners, one orange accent and a rule across the top. Signal Dark and Signal Light are the new default themes (your old theme stays selectable under Look). The first start after updating switches the widget to Signal Dark once.
+- **The Signal look**, shared with Kinetik Stats, Notes, Hub and Calendar: Impact headings, square corners, one orange accent and a rule across the top. The themes are now just Signal Dark, Signal Light, Runner Dark (yellow on graphite) and Runner Light; a theme saved by an older version maps to Signal Dark or Light. The Settings window uses the same look. The first start after updating switches the widget to Signal Dark once.
 - **A main window.** Click the tray icon or **Open in App**: a big unread count, a numbered headline list with search (Ctrl+F), feeds and Saved in the sidebar, and a reading rail with Open reader, Save and Browser buttons. Double-click or Enter opens the reader; right-click for the headline menu.
 - **Reader view** restyled to match.
 
@@ -40,8 +40,6 @@ It's a small portable app with no installer. It's a companion to [Kinetik Stats]
 Part of the Kinetik apps, with [Kinetik Stats](https://github.com/WastedDesigner/Kinetik) (the taskbar monitor, called just Kinetik until its v4.0), [Kinetik Hub](https://github.com/WastedDesigner/KinetikHub) and the other desktop widgets.
 
 - **Settings in Kinetik Stats' layout:** rows join into cards with thin dividers, small-caps headings, and drop-downs, switches and buttons in the app theme.
-- **App theme:** one theme and accent colour for every Kinetik app's windows and menus: Match Windows, Graphite, OLED black, Midnight, Nord, Mocha, Forest, Light or Paper, with a Sky, Violet, Mint, Amber, Rose or Coral accent or your Windows accent. Pick it in Settings → General, under **App theme** in the right-click menu, in Kinetik Hub or in Kinetik Stats, and every app follows.
-- **Widget themes:** new **OLED black** and **Mocha**, and **Match app theme**, which uses the app theme and accent colour.
 - **New icon** in the Kinetik apps' "Graphite glass" style.
 
 <img src="screenshots/settings.png" alt="Kinetik Feeds' settings" width="600">
