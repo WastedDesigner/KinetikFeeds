@@ -1984,7 +1984,7 @@ class FeedsForm : Form
     {
         if (!c.Snap) return p;
         var wa = Screen.FromPoint(Cursor.Position).WorkingArea;
-        int m = last.Margin, gap = (int)(12 * last.U), reach = (int)(18 * last.U);
+        int m = last.Margin, gap = (int)(12 * DeviceDpi / 96f), reach = (int)(18 * last.U);
         int left = p.X + m, top = p.Y + m, right = p.X + last.WinW - m, bottom = p.Y + last.WinH - m;
         if (Math.Abs(left - (wa.Left + gap)) < reach) p.X = wa.Left + gap - m;
         else if (Math.Abs(right - (wa.Right - gap)) < reach) p.X = wa.Right - gap - last.WinW + m;
@@ -1998,7 +1998,7 @@ class FeedsForm : Form
         if (c.X == int.MinValue || !Screen.AllScreens.Any(sc => sc.WorkingArea.IntersectsWith(new Rectangle(c.X, c.Y, last.WinW, last.WinH))))
         {
             var wa = Screen.PrimaryScreen.WorkingArea;
-            int gap = (int)(12 * last.U);
+            int gap = (int)(12 * DeviceDpi / 96f);
             c.X = wa.Left + gap - last.Margin;
             c.Y = wa.Top + gap - last.Margin;
         }
@@ -2128,7 +2128,7 @@ class FeedsForm : Form
         using (var subF = new Font(family, 7.5f * u * px, GraphicsUnit.Point))
         using (var tabF = new Font(family, 8f * u * px, FontStyle.Bold, GraphicsUnit.Point))
         using (var footF = new Font(family, 8f * u * px, GraphicsUnit.Point))
-        using (var impF = new Font(SigUI.Impact, 18f * u * px, GraphicsUnit.Point))
+        using (var impF = th.Runner && Draw.Has("Bahnschrift") ? new Font("Bahnschrift", 14.85f * u * px, FontStyle.Bold, GraphicsUnit.Point) : new Font(SigUI.Impact, 16.5f * u * px, GraphicsUnit.Point)) // the suite header size
         using (var impS = new Font(SigUI.Impact, 11f * u * px, GraphicsUnit.Point))
         using (var measure = new Bitmap(1, 1))
         using (var mg = Graphics.FromImage(measure))
@@ -2143,7 +2143,9 @@ class FeedsForm : Form
                 float titleH = Math.Min(mg.MeasureString(s.Title, ReadList.Has(s.Link) ? headF : headB, (int)tw).Height, lineH * (c.TwoLines ? 2 : 1));
                 return Math.Max(titleH + (c.ShowSource ? subH + 3 * u : 0), hasImage(s) ? 60 * u : 0) + vpad * 2;
             }).ToList();
-            float hdrH = c.ShowHeader ? 58 * u : 0, footH = c.UnreadBadge ? 40 * u : 0;
+            // The suite header (same on Stats, Calendar, Kite, Weather and Clock): a 5 px accent bar, the title, and a 2 px rule ending at 48 px, all in whole pixels.
+            float bar = (float)Math.Round(5 * u), hdrRule = (float)Math.Round(2 * u);
+            float hdrH = !c.ShowHeader ? 0 : sig ? (float)Math.Round(48 * u) : 58 * u, footH = c.UnreadBadge ? 40 * u : 0;
 
             // tab labels in capitals, each followed by its unread count (for Saved, how many are saved); rows wrap if they don't fit
             float tabH = (sig ? 28 : 34) * u, tabGap = (sig ? 0 : 20) * u, tabX = 0, tabY = 0;
@@ -2188,7 +2190,7 @@ class FeedsForm : Form
                             using (var b = new SolidBrush(Color.FromArgb((int)(16 * Math.Max(0.35f, c.Opacity / 100f) / i), 0, 0, 0))) sg.FillPath(b, p);
                     });
                 Draw.Fill(g, card, rad, Color.FromArgb(255 * c.Opacity / 100, th.Bg));
-                if (sig) Draw.Fill(g, new RectangleF(card.X, card.Y, card.Width, 5 * u), 0, accent); // the orange rule across the top
+                if (sig) Draw.Fill(g, new RectangleF(card.X, card.Y, card.Width, bar), 0, accent); // the orange rule across the top
                 if (c.Border) Draw.Stroke(g, card, rad, th.Light ? Color.FromArgb(34, 0, 0, 0) : Color.FromArgb(30, 255, 255, 255), 1);
 
                 using (var text = new SolidBrush(th.Text))
@@ -2201,19 +2203,16 @@ class FeedsForm : Form
 
                     if (c.ShowHeader)
                     {
-                        float bs = 32 * u, hy = y + (hdrH - bs) / 2;
+                        float bs = 32 * u, bandH = hdrH - bar - hdrRule, hy = sig ? y + bar + (bandH - bs) / 2 : y + (hdrH - bs) / 2;
                         f.GearHit = new RectangleF(right - bs, hy, bs, bs);
                         f.RefreshHit = new RectangleF(f.GearHit.X - 8 * u - bs, hy, bs, bs);
                         var tile = new RectangleF(x, hy, bs, bs);
                         if (sig)
                         {
                             string stitle = (c.Title.Trim() == "" ? "Feeds" : c.Title.Trim()).ToUpperInvariant();
-                            using (var kf = new Font(family, 6.5f * u * px, FontStyle.Bold, GraphicsUnit.Point))
-                            using (var kb = new SolidBrush(accentInk))
-                            {
-                                g.DrawString("HEADLINES", kf, kb, new RectangleF(x, y + 14 * u, 120 * u, kf.GetHeight(g) + 2), FmtTab);
-                                g.DrawString(stitle, impF, text, new RectangleF(x, y + 14 * u + kf.GetHeight(g) - 2 * u, Math.Max(1, f.RefreshHit.X - 8 * u - x), impF.GetHeight(g) + u), FmtTitle1);
-                            }
+                            float sth = impF.GetHeight(g);
+                            g.DrawString(stitle, impF, text, new RectangleF(x, y + bar + (bandH - sth) / 2, Math.Max(1, f.RefreshHit.X - 8 * u - x), sth + u), FmtTab);
+                            g.FillRectangle(text, card.X, y + hdrH - hdrRule, card.Width, hdrRule);
                             foreach (var btn in new[] { f.RefreshHit, f.GearHit }) Draw.Stroke(g, RectangleF.Inflate(btn, -2 * u, -2 * u), 0, th.Text, 1);
                             UI.Glyph(g, "gear", RectangleF.Inflate(f.GearHit, -9 * u, -9 * u), th.Text);
                             if (Busy)
